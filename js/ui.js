@@ -50,21 +50,39 @@
   try { Object.assign(setup, JSON.parse(localStorage.getItem('scorched.setup') || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem('scorched.setup', JSON.stringify(setup)); } catch (e) {} };
 
+  // Difficulties are dealt like cards, so all six appear before any repeats.
+  let deal = null;
+  function shuffleLevels() {
+    const deck = () => S.LEVELS.map((l) => [Math.random(), l.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    deal = [...deck(), ...deck()];
+    setup.roster.forEach((r, i) => { if (r) r.level = deal[i]; });
+  }
+
   function seat(i) {
     if (!setup.roster[i]) {
       const used = setup.roster.filter(Boolean).map((r) => r.name);
       setup.roster[i] = i === 0
-        ? { type: 'human', name: 'Player 1', tank: 0, level: 'tosser' }
-        : { type: 'cpu', name: S.pick(S.CPU_NAMES.filter((n) => !used.includes(n))), tank: i % S.TANKS.length, level: S.LEVELS[Math.min(5, 1 + (i % 4))].id };
+        ? { type: 'human', name: 'Player 1', tank: 0, level: deal[i] }
+        : { type: 'cpu', name: S.pick(S.CPU_NAMES.filter((n) => !used.includes(n))), tank: i % S.TANKS.length, level: deal[i] };
     }
     if (!setup.roster[i].spend) setup.roster[i].spend = 'big';
     return setup.roster[i];
   }
 
+  // Spending carries forward from the previous computer player. A seat keeps its own value if it was
+  // set by hand, unless an earlier seat has been changed since this setup began.
+  const touched = new Set();
+  function carrySpend(i) {
+    const p = seat(i), before = setup.roster.slice(0, i).filter((r) => r.type === 'cpu');
+    const changed = [...touched].some((k) => k < i && setup.roster[k].type === 'cpu');
+    if (before.length && !touched.has(i) && (changed || !p.spendSet)) p.spend = before[before.length - 1].spend;
+    return p;
+  }
+
   function title() {
     game = null; hud.hidden = rack.hidden = true; startDemo();
     const nums = (a) => a.map((n) => [n, String(n)]);
-    const go = () => { S.audio.unlock(); save(); player(0); };
+    const go = () => { S.audio.unlock(); if (!deal) shuffleLevels(); save(); touched.clear(); player(0); };
     show(panel('Scorched', 'New game', [
       h('h1', null, 'SCORCHED'), h('p.tag', null, 'Lob shells. Move mountains. Blame the wind.'),
       choice('Rounds', nums([1, 3, 5, 10, 15, 20]), () => setup.rounds, (v) => (setup.rounds = v)),
@@ -77,11 +95,11 @@
   }
 
   function player(i) {
-    const p = seat(i), color = S.COLORS[i];
+    const p = carrySpend(i), color = S.COLORS[i];
     const name = h('input', { type: 'text', maxLength: 14, value: p.name, 'aria-label': 'Name', oninput: () => { p.name = name.value; p.named = true; } });
     const level = choice('Difficulty', S.LEVELS.map((l) => [l.id, l.name]), () => p.level, (v) => { p.level = v; about(); });
     const note = h('p.hint');
-    const range = h('input', { type: 'range', min: 0, max: S.SPENDING.length - 1, step: 1, 'aria-label': 'Spending', oninput: () => { p.spend = S.SPENDING[+range.value].id; paintSpend(); snd('tick'); } });
+    const range = h('input', { type: 'range', min: 0, max: S.SPENDING.length - 1, step: 1, 'aria-label': 'Spending', oninput: () => { p.spend = S.SPENDING[+range.value].id; p.spendSet = true; touched.add(i); paintSpend(); snd('tick'); } });
     const stops = S.SPENDING.map((s, k) => h('span', { onclick: () => { range.value = k; range.dispatchEvent(new Event('input')); } }, s.name));
     const spendNote = h('p.hint');
     const spend = h('div', null, h('div.row', null, h('span', null, 'Spending'), h('div.slider', null, range, h('div.stops', { 'aria-hidden': 'true' }, stops))), spendNote);
@@ -103,7 +121,7 @@
     about();
     const last = i === setup.count - 1;
     const next = () => { if (!p.name.trim()) p.name = color.name; save(); last ? begin() : player(i + 1); };
-    const rest = () => { save(); for (let k = i + 1; k < setup.count; k++) seat(k); begin(); };
+    const rest = () => { for (let k = i + 1; k < setup.count; k++) carrySpend(k); save(); begin(); };
     show(panel(`Player ${i + 1} of ${setup.count}`, color.name, [
       kind, h('div.row', null, h('span', null, 'Name'), name), h('div.row', null, h('span', null, 'Tank'), tanks), level, note, spend,
     ], [h('span.note', null, h('i.swatch', { style: `background:${color.hex}` }), `${color.name} team`), btn('Back', () => (i ? player(i - 1) : title())), last ? null : btn('Start with the rest as set', rest), btn(last ? 'Start game' : 'Next player', next, '.go', { 'data-focus': '' })]),
@@ -111,7 +129,7 @@
   }
 
   function begin() {
-    demo = null;
+    demo = null; deal = null; // the next new game gets a fresh shuffle
     const players = setup.roster.slice(0, setup.count).map((r, i) => S.makePlayer({ name: r.name, type: r.type, level: r.level, spend: r.spend, tank: r.tank }, i));
     game = window.game = new S.Game(players, setup);
     game.sound = snd;
@@ -200,7 +218,7 @@
     show(panel('Controls', '', h('dl.keys', null,
       k('← →', 'Turn the barrel'), k('↑ ↓', 'Power up or down. Hold Shift for single steps'), k('PgUp PgDn', 'Power in steps of 50'),
       k('Tab', 'Next weapon. Shift+Tab goes back'), k('Enter or Space', 'Fire'), k('A D', 'Drive left or right (needs fuel)'),
-      k('S', 'Raise your best shield'), k('B', 'Use a battery'), k('P', 'Arm or pack parachutes'),
+      k('S', 'Raise your best shield, or replace a worn one'), k('B', 'Use a battery'), k('P', 'Arm or pack parachutes'),
       k('F', 'Fast forward on or off'), k('M', 'Sound on or off'), k('Esc', 'Pause')),
     btn('Back', back, '.go', { 'data-focus': '' })), (e) => { if (e.key === 'Escape') back(); });
   }
@@ -220,7 +238,7 @@
     Tab: (t, e) => { game.cycleWeapon(t, e.shiftKey ? -1 : 1); snd('tick'); },
     Enter: (t, e) => { if (!e.repeat) game.fire(); }, ' ': (t, e) => { if (!e.repeat) game.fire(); },
     PageUp: (t) => power(t, 50), PageDown: (t) => power(t, -50),
-    s: (t) => { const id = ['heavy', 'force', 'shield', 'mag'].find((x) => t.p.inv[x] > 0); if (t.shield || !id) snd('no'); else game.raiseShield(t, id); },
+    s: (t) => { const id = ['heavy', 'force', 'shield', 'mag'].find((x) => game.canRaise(t, x)); if (id) game.raiseShield(t, id); else snd('no'); },
     b: (t) => { if (!game.useBattery(t)) snd('no'); },
     p: (t) => { t.p.chuteOn = !t.p.chuteOn; snd('tick'); },
     a: (t) => { game.drive(t, -1) || snd('no'); }, d: (t) => { game.drive(t, 1) || snd('no'); },
@@ -261,17 +279,31 @@
 
   // HUD: built once, then only text and widths change.
   const hold = (label, k, name) => btn(label, null, '', { 'aria-label': name, tabIndex: -1, onpointerdown: (e) => { e.preventDefault(); held[k] = 0; nudge(k, false); }, onpointercancel: () => delete held[k] });
-  const f = {};
-  ['who', 'angle', 'power', 'fill', 'cap', 'wind', 'gear', 'round', 'fast'].forEach((n) => (f[n] = h({ fill: 'i', cap: 'u', who: 'span.who', gear: 'span.gear', round: 'span', fast: 'span' }[n] || 'b')));
+  const f = {}, gearBtns = h('span.adj');
+  let gearKey = '';
+  ['who', 'angle', 'power', 'fill', 'cap', 'wind', 'gear', 'round', 'fast'].forEach((n) => (f[n] = h({ fill: 'i', cap: 'u', who: 'span.who', gear: 'span', round: 'span', fast: 'span' }[n] || 'b')));
   hud.append(f.who,
     h('span.adj', null, 'Angle', hold('◄', 'ArrowLeft', 'Turn left'), f.angle, hold('►', 'ArrowRight', 'Turn right')),
     h('span.adj', null, 'Power', hold('−', 'ArrowDown', 'Less power'), f.power, hold('+', 'ArrowUp', 'More power'), h('span.meter', null, f.fill, f.cap)),
     h('span', null, 'Wind ', f.wind), h('span.push', null, f.fast, ' ', f.round),
-    btn('Menu', (e) => { e.target.blur(); if (!screen.firstChild) pause(); }, '', { tabIndex: -1 }), f.gear);
+    btn('Menu', (e) => { e.target.blur(); if (!screen.firstChild) pause(); }, '', { tabIndex: -1 }), h('div.gear', null, f.gear, gearBtns));
   const chips = h('div.list'), fire = btn('Fire', () => { if (human()) game.fire(); }, '.go', { tabIndex: -1 });
   rack.append(chips, fire);
   let rackKey = '';
   const text = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+
+  // One button per piece of gear you own. Usable on your turn without ending it.
+  function paintGear(t, me) {
+    const inv = t.p.inv, items = [];
+    if (me) for (const s of S.GEAR) if (s.shield && inv[s.id] > 0)
+      items.push([`${t.shield ? 'Swap to' : 'Raise'} ${s.name} (${inv[s.id]})`, () => game.raiseShield(t, s.id), game.canRaise(t, s.id), s.desc]);
+    if (me && inv.battery > 0) items.push([`Battery (${inv.battery})`, () => game.useBattery(t), t.hp < 100, S.ITEM.battery.desc]);
+    if (me && inv.parachute > 0) items.push([`Chutes (${inv.parachute}) ${t.p.chuteOn ? 'armed' : 'packed'}`, () => { t.p.chuteOn = !t.p.chuteOn; snd('tick'); }, true, S.ITEM.parachute.desc]);
+    const key = t.p.index + items.map((i) => i[0] + i[2]).join();
+    if (key === gearKey) return;
+    gearKey = key;
+    gearBtns.replaceChildren(...items.map(([label, use, on, desc]) => btn(label, () => { if (human() === t) use(); }, '', { disabled: !on, title: desc, tabIndex: -1, onmousedown: (e) => e.preventDefault() })));
+  }
 
   function paintHud() {
     const t = game.current;
@@ -285,10 +317,9 @@
     text(f.wind, game.wind ? (game.wind < 0 ? '◄'.repeat(Math.ceil(-game.wind / 4)) + ' ' + -game.wind : game.wind + ' ' + '►'.repeat(Math.ceil(game.wind / 4))) : 'calm');
     const g = [`Health ${Math.ceil(t.hp)}`];
     if (t.shield) g.push(`${S.ITEM[t.shield.id].name} ${Math.ceil(t.shield.hp)}`);
-    if (inv.parachute) g.push(`Chutes ${inv.parachute}${t.p.chuteOn ? '' : ' (packed)'}`);
-    if (inv.battery) g.push(`Batteries ${inv.battery}`);
     if (inv.fuel) g.push(`Fuel ${inv.fuel}`);
     text(f.gear, g.join('  ·  '));
+    paintGear(t, me);
     text(f.round, `Round ${game.round}/${setup.rounds}${S.audio.muted ? '  ·  Muted' : ''}`);
     text(f.fast, fast ? '►► Fast' : '');
     fire.disabled = !me;

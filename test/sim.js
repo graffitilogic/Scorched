@@ -1,4 +1,4 @@
-// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods
+// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods|gear
 // Parts are independent, so they can run at the same time.
 const assert = require('assert');
 ['data', 'terrain', 'engine', 'ai'].forEach((f) => require('../js/' + f + '.js'));
@@ -41,6 +41,20 @@ if (want('shop')) for (const cash of [0, 10000, 100000, 1000000]) {
   });
   for (let i = 1; i < 4; i++) assert(cash === 0 || avg[i] > avg[i - 1], 'spending out of order at ' + cash + ': ' + avg);
   console.log('cash', cash, 'average spent', S.SPENDING.map((st, i) => st.id + ' ' + avg[i]).join(', '));
+}
+
+// A shield can be raised mid-round, and only replaced by something better.
+if (want('gear')) {
+  const g = new S.Game(cpu(2)); g.startRound();
+  const t = g.current; t.p.inv = { shield: 3, heavy: 1 }; t.shield = null;
+  assert(g.raiseShield(t, 'shield') && t.p.inv.shield === 2, 'raise');
+  assert(!g.raiseShield(t, 'shield') && t.p.inv.shield === 2, 'full shield must not be wasted');
+  t.shield.hp = 20;
+  assert(g.raiseShield(t, 'shield') && t.shield.hp === 90 && t.p.inv.shield === 1, 'replace worn');
+  assert(g.raiseShield(t, 'heavy') && t.shield.hp === 220, 'upgrade');
+  assert(!g.raiseShield(t, 'shield') && t.p.inv.shield === 1, 'no downgrade');
+  assert.strictEqual(g.current, t); assert.strictEqual(g.state, 'aim');
+  console.log('shields raise, replace and upgrade');
 }
 
 // Reactions fire for the right reasons, and grudges steer aim.

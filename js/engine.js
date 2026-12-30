@@ -151,8 +151,11 @@
       t.weapon = list[(i + d + list.length) % list.length].id;
     }
 
+    // A fresh shield can replace a worn one, as long as it is an improvement.
+    canRaise(t, id) { return t.p.inv[id] > 0 && (!t.shield || S.ITEM[id].shield.hp > t.shield.hp); }
+
     raiseShield(t, id) {
-      if (!(t.p.inv[id] > 0)) return false;
+      if (!this.canRaise(t, id)) return false;
       const s = S.ITEM[id].shield;
       t.p.inv[id]--;
       t.shield = { id, hp: s.hp, max: s.hp, color: s.color, bounce: s.bounce, repel: s.repel, flash: 0.4 };
