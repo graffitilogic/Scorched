@@ -87,6 +87,16 @@
     { id: 'yolo', name: 'YOLO', share: 1, stock: Infinity, shields: 5, desc: 'Spends it all, then fires the biggest thing it owns.' },
   ];
 
+  // How a destroyed tank goes out. Higher weight means more often. pops: [radius, damage] in sequence.
+  S.DEATHS = [
+    { id: 'pop', weight: 28, pops: [[27, 65]] },
+    { id: 'double', weight: 20, pops: [[24, 50], [36, 75]] },
+    { id: 'meltdown', weight: 9, pops: [[20, 45], [28, 60], [98, 160]] },
+    { id: 'scatter', weight: 13, pops: [[24, 45]], bomblets: 8 },
+    { id: 'beam', weight: 13 }, // harmless: vanishes in a column of light
+    { id: 'poof', weight: 17 }, // harmless: fire and smoke
+  ];
+
   S.CPU_NAMES = ['Bertha', 'Grumbles', 'Old Smokey', 'Patches', 'Dr. Boom', 'Crater Kate', 'Mortimer', 'Tinpot', 'Sir Lobsalot', 'Dusty', 'Kaboomski', 'Lefty', 'Wobbles', 'Duchess'];
 
   // sky: top to horizon. dirt: surface, middle, deep.

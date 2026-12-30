@@ -1,4 +1,4 @@
-// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods|gear
+// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods|gear|deaths
 // Parts are independent, so they can run at the same time.
 const assert = require('assert');
 ['data', 'terrain', 'engine', 'ai'].forEach((f) => require('../js/' + f + '.js'));
@@ -55,6 +55,31 @@ if (want('gear')) {
   assert(!g.raiseShield(t, 'shield') && t.p.inv.shield === 1, 'no downgrade');
   assert.strictEqual(g.current, t); assert.strictEqual(g.state, 'aim');
   console.log('shields raise, replace and upgrade');
+}
+
+// Every kind of tank death finishes, and hurts exactly who it should.
+if (want('deaths')) {
+  for (const d of S.DEATHS) for (const gap of [30, 80]) {
+    let near = 0, shooter = 0;
+    for (let i = 0; i < 20; i++) {
+      const g = new S.Game(cpu(3), { land: 'plains', wind: 'none' }); g.startRound();
+      const by = g.current, [dead, pal] = g.tanks.filter((t) => t !== by);
+      dead.x = 480; by.x = 480 - gap; pal.x = 480 + gap;
+      g.tanks.forEach((t) => { t.y = g.levelPad(t.x); });
+      const before = g.terrain.solid.reduce((a, b) => a + b, 0);
+      g.hurt(dead, 100, by); g.state = 'busy'; g.quiet = 0; g.die(dead, d);
+      let s = 0; while (g.state === 'busy' && s < 40) { g.step(1 / 120); s += 1 / 120; if (g.state === 'aim') break; }
+      assert(g.state !== 'busy', d.id + ' never finished'); assert(!dead.alive); sane(g);
+      if (pal.hp < 100) near++; if (by.hp < 100) shooter++;
+      if (!d.pops) assert.strictEqual(g.terrain.solid.reduce((a, b) => a + b, 0), before);
+    }
+    console.log(d.id.padEnd(9), 'gap', gap, 'neighbour hurt', near + '/20, shooter hurt', shooter + '/20');
+    if (!d.pops) assert(near + shooter === 0);
+    else if (gap === 30 || d.id === 'meltdown') assert(near === 20 && shooter === 20);
+  }
+  const g = new S.Game(cpu(2)), c = {};
+  for (let i = 0; i < 10000; i++) { const id = g.pickDeath().id; c[id] = (c[id] || 0) + 1; }
+  S.DEATHS.forEach((d) => assert(Math.abs(c[d.id] / 100 - d.weight) < 2.5, JSON.stringify(c)));
 }
 
 // Reactions fire for the right reasons, and grudges steer aim.

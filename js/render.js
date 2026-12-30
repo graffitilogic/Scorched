@@ -82,12 +82,13 @@
       for (const p of game.proj) this.shell(p);
       for (const b of game.booms) this.boom(b);
       for (const b of game.beams) {
+        if (b.column) { this.column(b); continue; }
         const a = 1 - b.t / 0.6;
         c.globalAlpha = a; c.lineCap = 'round';
         this.line(b.x, b.y, b.x2, b.y2, b.color, 7 * a); this.line(b.x, b.y, b.x2, b.y2, '#fff', 2.5 * a);
         c.globalAlpha = 1;
       }
-      for (const f of game.fx) { c.globalAlpha = Math.max(0, 1 - f.t / f.life); c.fillStyle = f.color; c.fillRect(f.x - 1, f.y - 1, 2.2, 2.2); }
+      for (const f of game.fx) { c.globalAlpha = Math.max(0, 1 - f.t / f.life); c.fillStyle = f.color; c.fillRect(f.x - f.size / 2, f.y - f.size / 2, f.size, f.size); }
       c.globalAlpha = 1;
       this.labels(game);
     }
@@ -135,6 +136,20 @@
         c.setLineDash([]); c.globalAlpha = 1;
       }
       if (t.hp < 45 && Math.random() < 0.08) game.spark(t.x + S.rand(-5, 5), t.y - 8, 1.6, 18, '#666', 1.1, -14);
+    }
+
+    // A destroyed tank dissolving upward in a shaft of light.
+    column(b) {
+      const c = this.ctx, f = b.t / b.dur, open = Math.min(1, f / 0.2), shut = f > 0.65 ? 1 - (f - 0.65) / 0.35 : 1;
+      const w = 30 * open * shut;
+      for (const [k, a, col] of [[1, 0.3, b.color], [0.62, 0.45, b.color], [0.3, 0.9, '#ffffff']]) {
+        c.globalAlpha = a; c.fillStyle = col; c.fillRect(b.x - (w * k) / 2, 0, w * k, b.y + 1);
+      }
+      c.globalAlpha = Math.max(0, 1 - f * 1.5);
+      c.drawImage(S.tankSprite(b.tank, b.color), b.x - 11, b.y - 10 - f * 60);
+      c.fillStyle = '#fff'; c.globalAlpha = shut;
+      for (let i = 0; i < 14; i++) c.fillRect(b.x + Math.sin(i * 2.4) * w * 0.6, (((i * 97 - b.t * 420) % b.y) + b.y) % b.y, 2, 5);
+      c.globalAlpha = 1;
     }
 
     shell(p) {

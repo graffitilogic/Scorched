@@ -4,7 +4,7 @@ A hot-seat artillery game in the spirit of the 1991 DOS game Scorched Earth. Pla
 
 **Play:** open `index.html` in a browser.
 
-**Test:** `node test/sim.js` (or one part: `weapons`, `aim`, `rounds`, `shop`, `moods`, `gear`).
+**Test:** `node test/sim.js` (or one part: `weapons`, `aim`, `rounds`, `shop`, `moods`, `gear`, `deaths`).
 
 | File | What it holds |
 | --- | --- |

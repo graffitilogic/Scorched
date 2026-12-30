@@ -264,7 +264,7 @@
       if (t.hp < 0.5) { t.hp = 0; t.dying = true; t.killer = by; }
     }
 
-    die(t) {
+    die(t, how) {
       const k = t.killer;
       t.dying = false; t.alive = false; t.shield = null;
       if (k && k !== t) {
@@ -274,11 +274,37 @@
       if (k && k !== t) { k.p.kills++; k.p.score += 50; this.pay(k.p, S.PAY.kill); }
       else this.pay(t.p, -S.PAY.suicide);
       this.say(t, k === t ? 'selfkill' : 'die');
-      const x = t.x, y = t.y - 5, roll = Math.random();
-      if (roll < 0.25) {
-        this.boom(x, y, 24, 40, k, { onDone: () => this.scatter(x, y, 7, 15, 35, k) });
-      } else this.boom(x, y, roll < 0.45 ? 58 : rand(22, 36), roll < 0.45 ? 80 : 45, k);
+      this.wreck(t, k, how || this.pickDeath());
+    }
+
+    pickDeath() {
+      let n = Math.random() * S.DEATHS.reduce((a, d) => a + d.weight, 0);
+      return S.DEATHS.find((d) => (n -= d.weight) < 0) || S.DEATHS[0];
+    }
+
+    // Blasts from a wreck hurt everyone in range, including whoever caused it.
+    wreck(t, by, how) {
+      const x = t.x, y = t.y - 5;
+      if (how.id === 'beam') {
+        this.beams.push({ column: true, x, y: t.y, t: 0, dur: 1.5, color: t.p.color, tank: t.p.tank });
+        return this.sound('beam');
+      }
+      if (how.id === 'poof') {
+        for (let i = 0; i < 45; i++) this.spark(x + rand(-7, 7), y, rand(0.9, 2.2), rand(20, 110), pick(['#ff6a1f', '#ffb52e', '#ffe36b']), 0.7, -20, rand(3, 6));
+        for (let i = 0; i < 40; i++) this.spark(x + rand(-9, 9), y - rand(0, 8), rand(1.1, 2), rand(12, 55), pick(['#3a3a40', '#5a5a62', '#83838c']), 2.4, -14, rand(4, 9));
+        return this.sound('poof');
+      }
       for (let i = 0; i < 40; i++) this.spark(x, y, rand(0, Math.PI), rand(60, 260), i % 2 ? t.p.color : '#555', 1.2, 220);
+      const next = (i) => {
+        const [r, dmg] = how.pops[i];
+        this.boom(x + (i ? rand(-6, 6) : 0), y, r, dmg, by, {
+          onDone: () => {
+            if (how.pops[i + 1]) next(i + 1);
+            else if (how.bomblets) this.scatter(x, y, how.bomblets, 18, 45, by);
+          },
+        });
+      };
+      next(0);
     }
 
     scatter(x, y, n, r, dmg, by) {
@@ -289,8 +315,8 @@
       }
     }
 
-    spark(x, y, a, v, color, life, g = 60) {
-      if (this.fx.length < 700) this.fx.push({ x, y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, color, t: 0, life: life * rand(0.6, 1.2), g });
+    spark(x, y, a, v, color, life, g = 60, size = 2.2) {
+      if (this.fx.length < 700) this.fx.push({ x, y, vx: Math.cos(a) * v, vy: -Math.sin(a) * v, color, t: 0, life: life * rand(0.6, 1.2), g, size });
     }
     text(x, y, s, color) { this.texts.push({ x, y, s, color, t: 0 }); }
 
@@ -321,7 +347,7 @@
       for (const b of this.booms.slice()) this.stepBoom(b, dt);
       this.booms = this.booms.filter((b) => b.t < b.dur);
       for (const b of this.beams) b.t += dt;
-      this.beams = this.beams.filter((b) => b.t < 0.6);
+      this.beams = this.beams.filter((b) => b.t < (b.dur || 0.6));
       if (this.fluid.length) this.stepFluid(dt);
       if (this.proj.length || this.booms.length || this.beams.length || this.fluid.length) { this.quiet = 0; this.settleT = 0; return; }
 

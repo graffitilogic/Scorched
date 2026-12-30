@@ -55,6 +55,8 @@
     switch (name) {
       case 'fire': hiss(1800, 200, 0.25, 0.7); tone('square', 180 + v * 120, 50, 0.18, 0.25); break;
       case 'boom': { const d = 0.35 + v * 0.013; hiss(1400, 50, d, 1.1); tone('sine', 130, 28, d, 0.9); break; }
+      case 'beam': tone('sine', 220, 1760, 1.2, 0.3); tone('triangle', 330, 2640, 1.2, 0.12); break;
+      case 'poof': hiss(1200, 150, 0.9, 0.6); break;
       case 'laser': tone('sawtooth', 1500, 120, 0.5, 0.3); break;
       case 'split': tone('square', 500, 1100, 0.12, 0.15); break;
       case 'tink': tone('triangle', 1500, 900, 0.1, 0.25); break;
