@@ -4,12 +4,14 @@
   const { rand, pick, clamp } = S;
   const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.0;
 
+  // care: how well they judge the blast when a tank dies. 1 avoids killing right beside itself,
+  // 2 weighs the full odds and looks for rivals to catch in it.
   const SKILL = {
     shooter: { angle: 4, power: 0.06, wind: 0.5, smart: 0 },
-    tosser: { angle: 5, power: 0.12, wind: 1, learn: 0.5, smart: 0 },
-    chooser: { angle: 1.6, power: 0.035, wind: 1, smart: 1 },
-    spoiler: { angle: 0.7, power: 0.015, wind: 1, smart: 1 },
-    cyborg: { angle: 0.15, power: 0.003, wind: 1, smart: 2 },
+    tosser: { angle: 5, power: 0.12, wind: 1, learn: 0.5, smart: 0, care: 1 },
+    chooser: { angle: 1.6, power: 0.035, wind: 1, smart: 1, care: 1 },
+    spoiler: { angle: 0.7, power: 0.015, wind: 1, smart: 1, care: 2 },
+    cyborg: { angle: 0.15, power: 0.003, wind: 1, smart: 2, care: 2 },
   };
 
   // Where would this shot land? Exact for constant acceleration, so it matches the engine at any step size.
@@ -61,6 +63,55 @@
     return best;
   };
 
+  // What a wreck at distance d would do to tank o, averaged over the endings in play.
+  // hurt: chance of losing any health. harm: health lost, with dying counted as DEATH more.
+  const DEATH = 60, NEAR = 0.15; // NEAR: chance of getting hurt that makes a kill feel too close
+  const falloff = (r, dmg, gap) => (gap < r ? dmg * (1 - (gap / r) * 0.85) : 0);
+
+  // One scattered bomblet: its chance of reaching a tank d away on level ground, and its average damage.
+  function bomblet(g, d) {
+    const { r, dmg, speed: [lo, hi] } = S.BOMBLET, N = 12;
+    let hits = 0, sum = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const a = 0.25 + ((i + 0.5) / N) * (Math.PI - 0.5), v = lo + ((j + 0.5) / N) * (hi - lo);
+      const n = falloff(r, dmg, Math.abs((v * v * Math.sin(2 * a)) / g.gravity - d));
+      sum += n;
+      if (n) hits++;
+    }
+    return { chance: hits / (N * N), dmg: sum / (N * N) };
+  }
+
+  S.wreckRisk = function (g, o, d, shield = o.shield ? o.shield.hp : 0) {
+    d = Math.max(0, d - (shield ? 17 : 8));
+    let all = 0, hurt = 0, harm = 0;
+    for (const how of g.deaths) {
+      const pops = (how.pops || []).reduce((a, [r, dmg]) => a + falloff(r, dmg, d), 0);
+      const b = how.bomblets ? bomblet(g, d) : null;
+      const lost = Math.min(o.hp, Math.max(0, pops + (b ? b.dmg * how.bomblets : 0) - shield));
+      const chance = pops > shield ? 1 : b && shield < S.BOMBLET.dmg ? 1 - Math.pow(1 - b.chance, how.bomblets) : 0;
+      all += how.weight;
+      hurt += how.weight * chance;
+      harm += how.weight * (lost + (lost >= o.hp ? DEATH : 0));
+    }
+    return { hurt: hurt / all, harm: harm / all };
+  };
+
+  const punch = (w) => (w.kind === 'napalm' ? w.n * w.dmg * 1.3 : w.kind === 'mirv' ? w.dmg * 1.3 : w.dmg * 0.95);
+  const toughness = (o) => o.hp + (o.shield ? o.shield.hp : 0);
+
+  // What killing o with w could cost this tank, and what it could do to everyone else.
+  S.weigh = function (g, t, o, w) {
+    const likely = clamp((punch(w) / toughness(o) - 0.6) / 0.4, 0, 1); // will this shot finish it?
+    const gap = (x) => { const a = g.center(x), b = g.center(o); return Math.hypot(a.x - b.x, a.y - b.y); };
+    const me = S.wreckRisk(g, t, gap(t));
+    let bonus = 0;
+    if (likely) for (const x of g.alive) if (x !== t && x !== o) bonus += S.wreckRisk(g, x, gap(x)).harm;
+    return { likely, gap: gap(t), danger: me.harm * likely, bonus: bonus * likely, close: likely >= 0.5 && me.hurt >= NEAR };
+  };
+
+  const FURY = 60; // a grudge this big is worth getting hurt for
+  const shieldUp = (g, t) => ['heavy', 'force', 'shield', 'mag'].find((id) => g.canRaise(t, id));
+
   function chooseWeapon(g, t, target, smart) {
     const yolo = spending(t.p).id === 'yolo';
     const usable = g.owned(t).filter((w) => ['missile', 'mirv', 'leap', 'funky', 'napalm', 'roller'].includes(w.kind));
@@ -69,8 +120,7 @@
     if (!safe.length) return S.ITEM.babymissile;
     if (!smart && !yolo) return pick(safe);
     // Smallest weapon likely to finish the job, otherwise the strongest one we have.
-    const need = target.hp + (target.shield ? target.shield.hp : 0);
-    const punch = (w) => (w.kind === 'napalm' ? w.n * w.dmg * 1.3 : w.kind === 'mirv' ? w.dmg * 1.3 : w.dmg * 0.95);
+    const need = toughness(target);
     const byPunch = safe.slice().sort((a, b) => punch(a) - punch(b));
     return (!yolo && byPunch.find((w) => punch(w) >= need)) || byPunch[byPunch.length - 1];
   }
@@ -91,15 +141,31 @@
     let target = t.target && t.target.alive ? t.target : null;
     const sore = (o) => t.p.grudges[o.p.index] || 0, foe = g.nemesis(t);
     // Cyborgs weigh a grudge against an easy kill. Everyone else just goes for it.
-    const ease = (o) => o.hp + (o.shield ? o.shield.hp : 0) - sore(o) * 0.4;
+    const ease = (o) => toughness(o) - sore(o) * 0.4;
     if (k.smart === 2) target = foes.slice().sort((a, b) => ease(a) - ease(b))[0];
     else if (foe && (!target || sore(foe) > sore(target) + 15)) target = foe;
     if (!target) target = pick(foes);
 
+    // Think about the explosion before causing it. YOLO spenders, the furious and the nearly dead don't mind.
+    const arms = new Map(foes.map((o) => [o, chooseWeapon(g, t, o, k.smart)]));
+    const fearless = (o) => spending(t.p).id === 'yolo' || toughness(t) <= 25 || sore(o) >= FURY;
+    const odds = new Map(k.care ? foes.map((o) => [o, S.weigh(g, t, o, arms.get(o))]) : []);
+    let rest = foes;
+    if (k.care === 1) {
+      const safe = (o) => !odds.get(o).close || fearless(o);
+      rest = foes.filter(safe).concat(foes.filter((o) => !safe(o)));
+      if (!safe(target)) target = rest[0];
+    } else if (k.care === 2) {
+      // Lower is better. A nudge, not a veto: a good enough target still gets shot at close range.
+      const cost = (o) => (k.smart === 2 ? ease(o) : -sore(o) * 0.4 - (o === target ? 20 : 0)) + (fearless(o) ? 0 : odds.get(o).danger * 2.5) - odds.get(o).bonus * 1.5;
+      rest = foes.slice().sort((a, b) => cost(a) - cost(b));
+      if (sore(target) < FURY) target = rest[0];
+    }
+
     const wind = g.wind * k.wind;
     let w, sol;
-    for (const o of [target].concat(foes.filter((f) => f !== target))) {
-      const cw = chooseWeapon(g, t, o, k.smart), s = S.solve(g, t, o, wind, cw.r || 40);
+    for (const o of [target].concat(rest.filter((f) => f !== target))) {
+      const cw = arms.get(o), s = S.solve(g, t, o, wind, cw.r || 40);
       if (!sol || s.d < sol.d) { sol = s; w = cw; target = o; }
       if (s.d < 20 || !k.smart) break;
     }
@@ -112,9 +178,18 @@
       if (dig) return { target, angle: target.x > t.x ? 60 : 120, power: t.power, weapon: dig };
       w = S.ITEM.babymissile;
     }
+    // Swap a worn shield for a fresh one if the blast could reach us.
+    const risk = odds.get(target);
+    let dare = false;
+    if (risk && w === arms.get(target) && risk.likely && spending(t.p).id !== 'yolo') {
+      const id = shieldUp(g, t);
+      if (id && risk.danger > 4 && S.wreckRisk(g, t, risk.gap, S.ITEM[id].shield.hp).harm * risk.likely < risk.danger * 0.7) g.raiseShield(t, id);
+      dare = risk.close && sore(target) >= FURY;
+    }
+
     const err = k.learn ? Math.pow(k.learn, t.shots || 0) : 1;
     t.shots = (t.shots || 0) + 1;
-    return { target, angle: sol.a + gauss() * k.angle * err, power: sol.p * (1 + gauss() * k.power * err), weapon: w.id };
+    return { target, angle: sol.a + gauss() * k.angle * err, power: sol.p * (1 + gauss() * k.power * err), weapon: w.id, dare };
   }
 
   S.cpuTurn = function (g, t, dt) {
@@ -127,8 +202,10 @@
       t.weapon = t.plan.weapon;
       const foe = t.plan.target;
       if (!t.say) {
-        if (foe && foe === g.nemesis(t) && Math.random() < 0.6) g.say(t, 'grudge', foe, 1.9);
-        else if (Math.random() < 0.3) g.say(t, 'fire', null, 1.9);
+        const w = S.ITEM[t.weapon], special = ['nuke', 'babynuke', 'deathshead'].includes(w.id) ? 'big' : { napalm: 'hot', dirt: 'dirt', liquid: 'dirt' }[w.kind];
+        if (foe && t.plan.dare) g.chat(t, 'dare', foe, 0.9, 1.9);
+        else if (foe && foe === g.nemesis(t) && Math.random() < 0.6) g.chat(t, 'grudge', foe, 0.6, 1.9);
+        else g.chat(t, special && Math.random() < 0.6 ? special : 'fire', foe, 0.35, 1.9);
       }
     }
     const da = t.plan.angle - t.angle, dp = t.plan.power - t.power;

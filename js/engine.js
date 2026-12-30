@@ -11,6 +11,29 @@
 
   const GRUDGE = (S.GRUDGE = 25); // damage taken from one rival before it becomes personal
 
+  // Computer players talk according to their skill level. Humans use the shared lines.
+  const voiceOf = (t) => (t.p.type === 'cpu' ? t.p.level : null);
+
+  // Lines are dealt from shuffled decks, so none repeats until its deck has run out.
+  // S.decks holds what is left; the browser saves it, so this carries over between games.
+  S.decks = {};
+  S.deal = (kind, named, voice) => {
+    const fits = (l) => named || !l.includes('{name}');
+    const v = S.VOICES[voice], own = v && (v.lines[kind] || (v.mix === 1 && v.lines.fire));
+    const mine = own && own.some(fits) && Math.random() < v.mix, all = mine ? own : S.SAY[kind];
+    const key = mine ? voice + '.' + (v.lines[kind] ? kind : 'fire') : kind;
+    let deck = (S.decks[key] || []).filter((l) => all.includes(l));
+    if (!deck.some(fits)) {
+      const fresh = all.filter((l) => !deck.includes(l)).map((l) => [Math.random(), l]).sort((a, b) => a[0] - b[0]);
+      deck = deck.concat(fresh.map((x) => x[1]));
+    }
+    const line = deck.splice(deck.findIndex(fits), 1)[0];
+    S.decks[key] = deck;
+    return line;
+  };
+
+  S.BOMBLET = { r: 18, dmg: 45, speed: [80, 230] }; // thrown by a scattering wreck
+
   S.makePlayer = (o, i) => Object.assign({
     index: i, color: S.COLORS[i].hex, cash: 0, score: 0, kills: 0, wins: 0,
     inv: {}, grudges: {}, startShield: null, chuteOn: true,
@@ -19,7 +42,7 @@
   class Game {
     constructor(players, opts) {
       this.players = players;
-      this.opts = Object.assign({ rounds: 5, cash: 10000, wind: 'breezy', walls: 'none', gravity: 150, land: 'random' }, opts);
+      this.opts = Object.assign({ rounds: 5, cash: 10000, wind: 'breezy', walls: 'none', gravity: 150, land: 'random', wild: true, chatter: 'normal' }, opts);
       players.forEach((p) => (p.cash = this.opts.cash));
       this.round = 0;
       this.terrain = new S.Terrain();
@@ -104,7 +127,14 @@
     newShot(by) { this.shot = { by, hit: new Set(), near: new Set(), soaked: new Set(), kills: [], self: false }; }
 
     say(t, kind, about, secs = 2.4) {
-      t.say = { kind, text: pick(S.SAY[kind]).replace('{name}', about ? about.p.name : ''), t: secs };
+      const text = S.deal(kind, !!about, voiceOf(t)).replace(/\{name\}/g, () => about.p.name);
+      t.say = { kind, text, t: Math.max(secs, 1 + text.length * 0.045) }; // longer lines stay up longer
+    }
+
+    // Maybe say something: p is how likely at the normal chatter setting.
+    chat(t, kind, about, p, secs) {
+      const c = S.CHATTER.find((x) => x.id === this.opts.chatter) || S.CHATTER[2], v = S.VOICES[voiceOf(t)];
+      if (Math.random() < p * c.rate * (v ? v.rate : 1)) this.say(t, kind, about, secs);
     }
 
     // The living rival this tank most wants to get even with, if any.
@@ -116,21 +146,20 @@
     // Once the dust settles, the shooter and one other tank may comment on the shot.
     react() {
       const s = this.shot, by = s.by, ok = (t) => t.alive && t !== by;
-      const chance = (p) => Math.random() < p;
       if (by.alive) {
         if (s.kills.length) {
           const old = s.kills.find((k) => k.settled);
-          this.say(by, old ? 'avenged' : 'gloat', (old || s.kills[0]).tank);
-        } else if (s.self) this.say(by, 'oops');
-        else if (!s.hit.size && !s.near.size && !s.soaked.size && s.boomed && chance(0.3)) this.say(by, 'miss');
+          this.chat(by, old ? 'avenged' : 'gloat', (old || s.kills[0]).tank, old ? 0.9 : 0.75);
+        } else if (s.self) this.chat(by, 'oops', null, 0.75);
+        else if (!s.hit.size && !s.near.size && !s.soaked.size && s.boomed) this.chat(by, 'miss', null, 0.25);
       }
       let who = null;
-      for (const [set, kind, p] of [[s.hit, 'ouch', 0.85], [s.soaked, 'shielded', 0.7], [s.near, 'phew', 0.6]]) {
+      for (const [set, kind, p] of [[s.hit, 'ouch', 0.6], [s.soaked, 'shielded', 0.55], [s.near, 'phew', 0.45]]) {
         const list = [...set].filter(ok);
-        if (list.length && chance(p)) { who = [pick(list), kind]; break; }
+        if (list.length) { who = [pick(list), kind, p]; break; }
       }
       // Skip the reply if the two speech bubbles would overlap.
-      if (who && !(by.say && Math.abs(by.x - who[0].x) < 300 && Math.abs(by.y - who[0].y) < 40)) this.say(who[0], who[1], by);
+      if (who && !(by.say && Math.abs(by.x - who[0].x) < 300 && Math.abs(by.y - who[0].y) < 40)) this.chat(who[0], who[1], by, who[2]);
     }
 
     endRound() {
@@ -273,13 +302,17 @@
       }
       if (k && k !== t) { k.p.kills++; k.p.score += 50; this.pay(k.p, S.PAY.kill); }
       else this.pay(t.p, -S.PAY.suicide);
-      this.say(t, k === t ? 'selfkill' : 'die');
+      this.chat(t, k === t ? 'selfkill' : 'die', k !== t ? k : null, 0.7);
       this.wreck(t, k, how || this.pickDeath());
     }
 
+    // The endings in play: all of them, or just the plain pop when random explosions are off.
+    get deaths() { return this.opts.wild ? S.DEATHS : S.DEATHS.slice(0, 1); }
+
     pickDeath() {
-      let n = Math.random() * S.DEATHS.reduce((a, d) => a + d.weight, 0);
-      return S.DEATHS.find((d) => (n -= d.weight) < 0) || S.DEATHS[0];
+      const list = this.deaths;
+      let n = Math.random() * list.reduce((a, d) => a + d.weight, 0);
+      return list.find((d) => (n -= d.weight) < 0) || list[0];
     }
 
     // Blasts from a wreck hurt everyone in range, including whoever caused it.
@@ -300,7 +333,7 @@
         this.boom(x + (i ? rand(-6, 6) : 0), y, r, dmg, by, {
           onDone: () => {
             if (how.pops[i + 1]) next(i + 1);
-            else if (how.bomblets) this.scatter(x, y, how.bomblets, 18, 45, by);
+            else if (how.bomblets) this.scatter(x, y, how.bomblets, S.BOMBLET.r, S.BOMBLET.dmg, by);
           },
         });
       };
@@ -310,7 +343,7 @@
     scatter(x, y, n, r, dmg, by) {
       const cols = ['#ff5a5a', '#ffd84a', '#5aff7a', '#5ab8ff', '#e07aff', '#ff9a3a'];
       for (let i = 0; i < n; i++) {
-        const a = rand(0.25, Math.PI - 0.25), v = rand(80, 230);
+        const a = rand(0.25, Math.PI - 0.25), v = rand(...S.BOMBLET.speed);
         this.proj.push(this.shell(x, y - 2, Math.cos(a) * v, -Math.sin(a) * v, S.ITEM.babymissile, by, { r, dmg, color: cols[i % 6], left: true, grace: 0.12 }));
       }
     }

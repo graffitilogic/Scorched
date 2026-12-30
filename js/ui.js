@@ -46,9 +46,13 @@
   }
 
   // ---- Setup -------------------------------------------------------------
-  const setup = { rounds: 5, count: 4, cash: 10000, wind: 'breezy', walls: 'none', land: 'random', roster: [] };
+  const setup = { rounds: 5, count: 4, cash: 10000, wind: 'breezy', walls: 'none', land: 'random', wild: true, chatter: 'normal', roster: [] };
   try { Object.assign(setup, JSON.parse(localStorage.getItem('scorched.setup') || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem('scorched.setup', JSON.stringify(setup)); } catch (e) {} };
+
+  // Remember which lines have been heard, so a new game doesn't repeat the last one.
+  try { Object.assign(S.decks, JSON.parse(localStorage.getItem('scorched.lines') || '{}')); } catch (e) {}
+  addEventListener('pagehide', () => { try { localStorage.setItem('scorched.lines', JSON.stringify(S.decks)); } catch (e) {} });
 
   // Difficulties are dealt like cards, so all six appear before any repeats.
   let deal = null;
@@ -91,6 +95,8 @@
       choice('Wind', [['none', 'Calm'], ['breezy', 'Breezy'], ['gusty', 'Gusty']], () => setup.wind, (v) => (setup.wind = v)),
       choice('Side walls', [['none', 'Open'], ['wrap', 'Wrap around'], ['bounce', 'Bounce'], ['random', 'Random']], () => setup.walls, (v) => (setup.walls = v)),
       choice('Land', ['random', 'hills', 'mountains', 'valley', 'plains', 'cliffs'].map((l) => [l, l[0].toUpperCase() + l.slice(1)]), () => setup.land, (v) => (setup.land = v)),
+      choice('Random explosions', [[true, 'On'], [false, 'Off']], () => setup.wild, (v) => (setup.wild = v)),
+      choice('Tank chatter', S.CHATTER.map((c) => [c.id, c.name]), () => setup.chatter, (v) => (setup.chatter = v)),
     ], [h('span.note', null, 'Player count includes computers.'), btn('Controls', () => help(title)), btn('Choose players', go, '.go', { 'data-focus': '' })]));
   }
 
@@ -335,7 +341,7 @@
   // Quiet computer battle behind the menus.
   function startDemo() {
     if (demo) return;
-    demo = new S.Game(Array.from({ length: 5 }, (_, i) => S.makePlayer({ name: S.CPU_NAMES[i], type: 'cpu', level: S.pick(S.LEVELS).id, tank: (i * 3) % 8 }, i)), { cash: 60000, land: 'random' });
+    demo = new S.Game(Array.from({ length: 5 }, (_, i) => S.makePlayer({ name: S.CPU_NAMES[i], type: 'cpu', level: S.pick(S.LEVELS).id, tank: (i * 3) % 8 }, i)), { cash: 60000, land: 'random', chatter: 'quiet' });
     const go = () => { demo.players.forEach((p) => { p.cash = 60000; S.cpuShop(p); }); demo.startRound(); };
     const mine = demo;
     demo.onRoundEnd = () => setTimeout(() => { if (demo === mine) go(); }, 2500);
