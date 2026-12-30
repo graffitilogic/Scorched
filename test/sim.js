@@ -1,4 +1,4 @@
-// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop
+// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods
 // Parts are independent, so they can run at the same time.
 const assert = require('assert');
 ['data', 'terrain', 'engine', 'ai'].forEach((f) => require('../js/' + f + '.js'));
@@ -41,6 +41,37 @@ if (want('shop')) for (const cash of [0, 10000, 100000, 1000000]) {
   });
   for (let i = 1; i < 4; i++) assert(cash === 0 || avg[i] > avg[i - 1], 'spending out of order at ' + cash + ': ' + avg);
   console.log('cash', cash, 'average spent', S.SPENDING.map((st, i) => st.id + ' ' + avg[i]).join(', '));
+}
+
+// Reactions fire for the right reasons, and grudges steer aim.
+if (want('moods')) {
+  const setup = (lv) => { const g = new S.Game(cpu(4, lv), { wind: 'none', land: 'plains' }); g.startRound(); return g; };
+  const heard = (n, stage, who, lv) => { const c = {}; for (let i = 0; i < n; i++) { const g = setup(lv); const [a, b] = [g.current, g.tanks.find((t) => t !== g.current)]; g.tanks.forEach((t) => (t.say = null)); stage(g, a, b); g.react(); const s = who === 'a' ? a.say : b.say; if (s) { assert(!/[{}]/.test(s.text)); c[s.kind] = (c[s.kind] || 0) + 1; } } return c; };
+  const only = (c, k) => assert.deepStrictEqual(Object.keys(c), [k], JSON.stringify(c));
+  only(heard(80, (g, a, b) => g.hurt(b, 30, a), 'b'), 'ouch');
+  only(heard(80, (g, a) => g.hurt(a, 30, a), 'a'), 'oops');
+  only(heard(80, (g, a, b) => { b.p.inv.heavy = 1; g.raiseShield(b, 'heavy'); g.hurt(b, 30, a); }, 'b'), 'shielded');
+  only(heard(80, (g, a, b) => { g.hurt(b, 200, a); g.die(b); }, 'a'), 'gloat');
+  only(heard(80, (g, a, b) => { g.hurt(a, 40, b); g.shot.self = false; g.hurt(b, 200, a); g.die(b); }, 'a'), 'avenged');
+  only(heard(80, (g, a) => { g.hurt(a, 200, a); g.die(a); }, 'a'), 'selfkill');
+  for (const lv of levels.slice(1)) {
+    let n = 0;
+    for (let i = 0; i < 25; i++) {
+      const g = setup(lv), t = g.current, foe = S.pick(g.tanks.filter((o) => o !== t));
+      t.p.grudges[foe.p.index] = 80;
+      while (!t.plan) g.step(1 / 120);
+      if (t.plan.target === foe) n++;
+    }
+    console.log(lv.padEnd(8), 'aims at its rival', n + '/25');
+    assert(n >= 18, lv + ' ignores grudges');
+  }
+  const kinds = {};
+  for (let i = 0; i < 3; i++) {
+    const g = new S.Game(cpu(6), { cash: 30000 }), say = g.say.bind(g);
+    g.say = (t, k, a, s) => { kinds[k] = (kinds[k] || 0) + 1; say(t, k, a, s); assert(!/[{}]/.test(t.say.text)); };
+    for (let r = 0; r < 2; r++) { g.players.forEach(S.cpuShop); g.startRound(); run(g, 1800); }
+  }
+  console.log('lines heard in 6 rounds', JSON.stringify(kinds));
 }
 
 // Hit rate on the first shot should rise with difficulty.

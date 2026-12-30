@@ -99,7 +99,17 @@
     { name: 'Midnight', sky: ['#01020a', '#060d2a', '#122457', '#33508f'], dirt: ['#3fa06a', '#2a5a4a', '#10231f'], stars: 170, sun: ['#eef0dc', 720, 100, 24] },
   ];
 
+  // What tanks say. {name} becomes the other tank's name.
   S.SAY = {
+    gloat: ['Goodnight, {name}.', 'Was that your good tank, {name}?', 'I felt that from here, {name}.', 'One less invoice to worry about.', '{name} is now a scenic crater.', 'Please hold your applause.'],
+    avenged: ['We are even now, {name}.', 'I told you I kept a list, {name}.', 'Grudge settled. Next!', 'That was for earlier, {name}.'],
+    oops: ['Nobody saw that.', 'That was a test. Of me.', 'I am my own worst enemy.', 'Who put me there?', 'Note to self: other direction.'],
+    selfkill: ['I regret one thing. That.', 'Technically, I hit someone.', 'Aim was never the plan.', 'At least I died to the best.'],
+    ouch: ['You are on my list, {name}.', 'I will remember that, {name}.', 'Rude, {name}. Very rude.', 'That was fresh paint, {name}!', 'Oh, it is on, {name}.', '{name}, we need to talk. Loudly.'],
+    phew: ['Ha! Missed me, {name}.', 'I felt the breeze on that one.', 'Do that again and I will flinch.', 'Lovely crater. Wrong address.', 'My whole life flashed by. Mostly dirt.'],
+    shielded: ['Shield: worth every penny.', 'Tickles, {name}.', 'Is that all you brought, {name}?', 'Knock knock. Nobody home.'],
+    miss: ['Warning shot. Obviously.', 'That hill had it coming.', 'The wind moved. Not my fault.', 'I was aiming near you.'],
+    grudge: ['Remember me, {name}?', 'This is for last time, {name}.', 'I saved this one for you, {name}.', '{name}! You owe me a paint job.', 'Nothing personal, {name}. Wait, yes it is.'],
     fire: ['Incoming!', 'Hold still a second.', 'This one has your name on it.', 'Special delivery.', 'Mind your head.', 'Nothing personal.', 'I did the math this time.', 'Fore!', 'Wind, do your thing.', 'Say hi to the crater.', 'Oops in advance.', 'Your hill or mine?'],
     die: ['Worth it.', 'I just paid this thing off!', 'Tell my treads I love them.', 'I blame the wind.', 'Well, that was loud.', 'I meant to do that.', 'Should have bought the shield.', 'Avenge me. Or don\'t.', 'Is it warm in here?', 'Rude.'],
   };

@@ -9,9 +9,11 @@
 
   S.PAY = { damage: 30, kill: 4000, win: 5000, showUp: 2000, suicide: 2000 };
 
+  const GRUDGE = (S.GRUDGE = 25); // damage taken from one rival before it becomes personal
+
   S.makePlayer = (o, i) => Object.assign({
     index: i, color: S.COLORS[i].hex, cash: 0, score: 0, kills: 0, wins: 0,
-    inv: {}, startShield: null, chuteOn: true,
+    inv: {}, grudges: {}, startShield: null, chuteOn: true,
   }, o);
 
   class Game {
@@ -52,6 +54,7 @@
         const x = Math.round(30 + slot * (seats[i] + 0.5) + rand(-0.25, 0.25) * slot);
         const y = this.levelPad(x);
         p.earned = 0;
+        for (const k in p.grudges) p.grudges[k] *= 0.5; // old wounds fade between rounds
         return {
           p, x, y, hp: 100, alive: true, angle: x < W / 2 ? 60 : 120, power: 400,
           weapon: 'babymissile', shield: null, fall: 0, vy: 0, chute: false, say: null,
@@ -92,8 +95,42 @@
       t.power = Math.min(t.power, this.maxPower(t));
       if (!this.ammo(t, t.weapon)) t.weapon = 'babymissile';
       t.plan = null; t.think = 0;
+      this.newShot(t);
       this.state = 'aim';
       if (t.p.type === 'human') this.sound('turn');
+    }
+
+    // ---- Moods ----
+    newShot(by) { this.shot = { by, hit: new Set(), near: new Set(), soaked: new Set(), kills: [], self: false }; }
+
+    say(t, kind, about, secs = 2.4) {
+      t.say = { kind, text: pick(S.SAY[kind]).replace('{name}', about ? about.p.name : ''), t: secs };
+    }
+
+    // The living rival this tank most wants to get even with, if any.
+    nemesis(t) {
+      const g = t.p.grudges, foes = this.alive.filter((o) => o !== t && (g[o.p.index] || 0) >= GRUDGE);
+      return foes.sort((a, b) => g[b.p.index] - g[a.p.index])[0] || null;
+    }
+
+    // Once the dust settles, the shooter and one other tank may comment on the shot.
+    react() {
+      const s = this.shot, by = s.by, ok = (t) => t.alive && t !== by;
+      const chance = (p) => Math.random() < p;
+      if (by.alive) {
+        if (s.kills.length) {
+          const old = s.kills.find((k) => k.settled);
+          this.say(by, old ? 'avenged' : 'gloat', (old || s.kills[0]).tank);
+        } else if (s.self) this.say(by, 'oops');
+        else if (!s.hit.size && !s.near.size && !s.soaked.size && s.boomed && chance(0.3)) this.say(by, 'miss');
+      }
+      let who = null;
+      for (const [set, kind, p] of [[s.hit, 'ouch', 0.85], [s.soaked, 'shielded', 0.7], [s.near, 'phew', 0.6]]) {
+        const list = [...set].filter(ok);
+        if (list.length && chance(p)) { who = [pick(list), kind]; break; }
+      }
+      // Skip the reply if the two speech bubbles would overlap.
+      if (who && !(by.say && Math.abs(by.x - who[0].x) < 300 && Math.abs(by.y - who[0].y) < 40)) this.say(who[0], who[1], by);
     }
 
     endRound() {
@@ -203,19 +240,22 @@
     boom(x, y, r, dmg, by, o = {}) {
       this.booms.push(Object.assign({ x, y, r, dmg, by, t: 0, dur: 0.28 + r * 0.007, hit: false, look: 'blast', mode: 'carve', seed: Math.random() }, o));
       this.sound('boom', r);
+      if (dmg) this.shot.boomed = true;
       if (dmg) this.shake = Math.max(this.shake, Math.min(14, r * 0.13));
     }
 
     hurt(t, n, by, isFall) {
       if (n <= 0 || !t.alive || t.dying) return;
+      if (by && by !== t) t.p.grudges[by.p.index] = Math.min(300, (t.p.grudges[by.p.index] || 0) + Math.min(n, 100));
       if (t.shield && !isFall) {
         const soak = Math.min(n, t.shield.hp);
         t.shield.hp -= soak; t.shield.flash = 0.3; n -= soak;
         if (t.shield.hp <= 0.5) { t.shield = null; this.text(t.x, t.y - 34, 'shield down', '#fff'); }
-        if (n <= 0) return;
+        if (n <= 0) { this.shot.soaked.add(t); return; }
       }
       n = Math.min(n, t.hp);
       t.hp -= n;
+      if (t === this.shot.by) this.shot.self = true; else this.shot.hit.add(t);
       t.took = (t.took || 0) + n; // shown as one floating number once things calm down
       if (by && by !== t) { this.pay(by.p, n * S.PAY.damage); by.p.score += n; }
       if (t.hp < 0.5) { t.hp = 0; t.dying = true; t.killer = by; }
@@ -224,9 +264,13 @@
     die(t) {
       const k = t.killer;
       t.dying = false; t.alive = false; t.shield = null;
+      if (k && k !== t) {
+        this.shot.kills.push({ tank: t, settled: (k.p.grudges[t.p.index] || 0) >= GRUDGE });
+        k.p.grudges[t.p.index] = 0;
+      }
       if (k && k !== t) { k.p.kills++; k.p.score += 50; this.pay(k.p, S.PAY.kill); }
       else this.pay(t.p, -S.PAY.suicide);
-      t.say = { text: pick(S.SAY.die), t: 2.2 };
+      this.say(t, k === t ? 'selfkill' : 'die');
       const x = t.x, y = t.y - 5, roll = Math.random();
       if (roll < 0.25) {
         this.boom(x, y, 24, 40, k, { onDone: () => this.scatter(x, y, 7, 15, 35, k) });
@@ -288,7 +332,7 @@
       this.quiet += dt;
       const doomed = this.tanks.find((t) => t.dying);
       if (doomed) { if (this.quiet > 0.25) { this.quiet = 0; this.die(doomed); } return; }
-      if (this.quiet > (this.alive.length <= 1 ? 1.3 : 0.45)) this.nextTurn();
+      if (this.quiet > (this.alive.length <= 1 ? 1.3 : 0.45)) { this.react(); this.nextTurn(); }
     }
 
     dropTank(t, dt) {
@@ -330,6 +374,7 @@
           if (t === b.immune) continue;
           const c = this.center(t), d = Math.max(0, Math.hypot(c.x - b.x, c.y - b.y) - (t.shield ? 17 : 8));
           if (d < b.r) this.hurt(t, b.dmg * (1 - (d / b.r) * 0.85), b.by);
+          else if (d < b.r + 35) this.shot.near.add(t);
         }
         for (let i = 0; i < Math.min(60, b.r); i++)
           this.spark(b.x, b.y, rand(0, 6.283), rand(b.r, b.r * 4), b.mode === 'fill' ? '#a07a4a' : pick(['#ffcf6b', '#ff8a3a', '#777']), 0.7, 160);

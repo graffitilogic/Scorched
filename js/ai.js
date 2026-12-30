@@ -78,8 +78,8 @@
   function plan(g, t) {
     const level = t.p.level, foes = g.alive.filter((o) => o !== t);
     if (level === 'moron') {
-      const w = pick(g.owned(t));
-      return { angle: rand(25, 155), power: rand(200, Math.min(850, g.maxPower(t))), weapon: w.id };
+      const w = pick(g.owned(t)), foe = g.nemesis(t); // a wronged moron at least faces the right way
+      return { target: foe, angle: !foe ? rand(25, 155) : foe.x > t.x ? rand(25, 85) : rand(95, 155), power: rand(200, Math.min(850, g.maxPower(t))), weapon: w.id };
     }
     const k = SKILL[level];
     if (!t.shield) {
@@ -89,8 +89,12 @@
     while (k.smart && t.hp <= 70 && g.useBattery(t));
 
     let target = t.target && t.target.alive ? t.target : null;
-    if (k.smart === 2) target = foes.slice().sort((a, b) => a.hp + (a.shield ? a.shield.hp : 0) - b.hp - (b.shield ? b.shield.hp : 0))[0];
-    if (!target) { target = pick(foes); t.shots = 0; }
+    const sore = (o) => t.p.grudges[o.p.index] || 0, foe = g.nemesis(t);
+    // Cyborgs weigh a grudge against an easy kill. Everyone else just goes for it.
+    const ease = (o) => o.hp + (o.shield ? o.shield.hp : 0) - sore(o) * 0.4;
+    if (k.smart === 2) target = foes.slice().sort((a, b) => ease(a) - ease(b))[0];
+    else if (foe && (!target || sore(foe) > sore(target) + 15)) target = foe;
+    if (!target) target = pick(foes);
 
     const wind = g.wind * k.wind;
     let w, sol;
@@ -105,12 +109,12 @@
     const m = g.muzzle(t, sol.a);
     if (g.terrain.at(m.x, m.y) || sol.d > 300) {
       const dig = ['riotblast', 'riotcharge'].find((id) => t.p.inv[id] > 0);
-      if (dig) return { angle: target.x > t.x ? 60 : 120, power: t.power, weapon: dig };
+      if (dig) return { target, angle: target.x > t.x ? 60 : 120, power: t.power, weapon: dig };
       w = S.ITEM.babymissile;
     }
     const err = k.learn ? Math.pow(k.learn, t.shots || 0) : 1;
     t.shots = (t.shots || 0) + 1;
-    return { angle: sol.a + gauss() * k.angle * err, power: sol.p * (1 + gauss() * k.power * err), weapon: w.id };
+    return { target, angle: sol.a + gauss() * k.angle * err, power: sol.p * (1 + gauss() * k.power * err), weapon: w.id };
   }
 
   S.cpuTurn = function (g, t, dt) {
@@ -121,7 +125,11 @@
       t.plan.angle = clamp(Math.round(t.plan.angle), 0, 180);
       t.plan.power = clamp(Math.round(t.plan.power), 20, g.maxPower(t));
       t.weapon = t.plan.weapon;
-      if (Math.random() < 0.35) t.say = { text: pick(S.SAY.fire), t: 1.9 };
+      const foe = t.plan.target;
+      if (!t.say) {
+        if (foe && foe === g.nemesis(t) && Math.random() < 0.6) g.say(t, 'grudge', foe, 1.9);
+        else if (Math.random() < 0.3) g.say(t, 'fire', null, 1.9);
+      }
     }
     const da = t.plan.angle - t.angle, dp = t.plan.power - t.power;
     t.angle += clamp(da, -110 * dt, 110 * dt);
