@@ -126,7 +126,9 @@
   }
 
   function plan(g, t) {
-    const level = t.p.level, foes = g.alive.filter((o) => o !== t);
+    const foes = g.alive.filter((o) => o !== t);
+    let level = t.p.level;
+    if (level === 'moron' && Math.random() < Math.min(0.6, g.stale * 0.06)) level = 'shooter'; // even a moron gets lucky eventually
     if (level === 'moron') {
       const w = pick(g.owned(t)), foe = g.nemesis(t); // a wronged moron at least faces the right way
       return { target: foe, angle: !foe ? rand(25, 155) : foe.x > t.x ? rand(25, 85) : rand(95, 155), power: rand(200, Math.min(850, g.maxPower(t))), weapon: w.id };
@@ -162,7 +164,7 @@
       if (sore(target) < FURY) target = rest[0];
     }
 
-    const wind = g.wind * k.wind;
+    const wind = g.wind * Math.min(1, k.wind + g.stale * 0.1); // in a long duel, even a shooter learns the wind
     let w, sol;
     for (const o of [target].concat(rest.filter((f) => f !== target))) {
       const cw = arms.get(o), s = S.solve(g, t, o, wind, cw.r || 40);
@@ -173,9 +175,10 @@
 
     // Buried or walled in: clear the dirt first.
     const m = g.muzzle(t, sol.a);
+    const buried = () => { const e = S.predict(g, t, sol.a, sol.p, wind), c = g.center(t); return e.blocked || Math.hypot(e.x - c.x, e.y - c.y) < 60; };
     if (g.terrain.at(m.x, m.y) || sol.d > 300) {
       const dig = ['riotblast', 'riotcharge'].find((id) => t.p.inv[id] > 0);
-      if (dig) return { target, angle: target.x > t.x ? 60 : 120, power: t.power, weapon: dig };
+      if (dig && buried()) return { target, angle: target.x > t.x ? 60 : 120, power: t.power, weapon: dig };
       w = S.ITEM.babymissile;
     }
     // Swap a worn shield for a fresh one if the blast could reach us.

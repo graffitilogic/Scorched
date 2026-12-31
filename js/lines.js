@@ -458,7 +458,7 @@
     } },
 
     // Swaggering gunslinger who never checks the wind.
-    shooter: { mix: 0.4, rate: 1, lines: {
+    shooter: { mix: 0.6, rate: 1, lines: {
       fire: list(`
         Watch and learn, folks.
         Wind? What wind?
@@ -467,30 +467,89 @@
         This battlefield ain't big enough, {name}.
         Deadeye, they call me. Well, I do.
         Draw, {name}!
+        Reach for the sky, {name}. It's reaching back.
+        High noon somewhere.
+        Aiming's for folks with doubts.
+        Hold my sarsaparilla.
+        I could do this blindfolded. Might've been.
+        Say when, {name}. Too late.
+        One shot. That's all I ever need. Usually nine.
+        Mosey along, missile.
+        There's a new sheriff on this hill.
+      `),
+      big: list(`
+        Brought the big iron today.
+        This one's got a kick like a mule.
+        Yeehaw, and I mean that sincerely.
+      `),
+      grudge: list(`
+        You and me, {name}. Again.
+        I've got a wanted poster of you, {name}.
+        Ain't nobody dents my tank twice, {name}.
+        Turn around slow, {name}.
+      `),
+      dare: list(`
+        Close enough to see your rivets, {name}.
+        Ten paces? Two will do, {name}.
       `),
       gloat: list(`
         Blows smoke off barrel.
         And I wasn't even looking, {name}.
         Fastest barrel on this hill.
+        Another notch on the turret.
+        Called it. Somebody write that down.
+        They'll sing songs about that one, {name}.
+        Happy trails, {name}.
+      `),
+      avenged: list(`
+        Told you I'd be back, {name}.
+        Justice, frontier style.
+        That's for the paint, {name}.
+      `),
+      oops: list(`
+        Quickest draw. Wrong holster.
+        Shot my own foot. Tread. Whatever.
+        That was a warning to myself.
+      `),
+      selfkill: list(`
+        Beat myself to the draw.
+        Only one tank could take me down.
+      `),
+      ouch: list(`
+        Lucky shot, {name}. Mine are skill.
+        You'll need more than that, partner.
+        Them's fighting shells, {name}.
+        Just a flesh wound. Steel wound.
+        You scuffed my good side, {name}.
+      `),
+      phew: list(`
+        My grandma shoots straighter, {name}.
+        Didn't even spill my coffee.
+        You call that a draw, {name}?
+      `),
+      shielded: list(`
+        Bulletproof. Like my confidence.
+        Save your powder, {name}.
       `),
       miss: list(`
         The sun was in my eyes.
         Fine, there's wind.
         I hit exactly what I hit.
         Somebody bumped my elbow.
-      `),
-      ouch: list(`
-        Lucky shot, {name}. Mine are skill.
-        You'll need more than that, partner.
+        Had to let you feel included.
+        That cactus was looking at me funny.
       `),
       die: list(`
         Bury me with my barrel on.
         Outdrawn. Me. Unbelievable.
+        Tell 'em it took ten of you.
+        Ride on without me.
+        You got lucky, {name}. Real lucky.
       `),
     } },
 
     // Walks its shots in and narrates the process.
-    tosser: { mix: 0.4, rate: 1, lines: {
+    tosser: { mix: 0.6, rate: 1, lines: {
       fire: list(`
         A bit left. A bit more. Maybe.
         This is just a sighting shot.
@@ -499,30 +558,90 @@
         I'll fix it on the next one.
         Getting warmer, {name}.
         Third time's the charm. Or sixth.
+        Let's try it with more oomph.
+        New plan. Same as the old plan, but left.
+        Don't judge this one, it's a prototype.
+        Version two! Now with fewer mistakes.
+        I've made notes since last time.
+        Stay right there, {name}, I've nearly got it.
+        Nudge, nudge, boom.
+        If at first you don't succeed, reload.
+        Trial, meet error.
+      `),
+      big: list(`
+        Let's skip ahead a few steps.
+        With this one, near is fine.
+        Rounding up.
+      `),
+      grudge: list(`
+        I've been practising on your behalf, {name}.
+        You're my favourite project, {name}.
+        I'll get there eventually, {name}.
+      `),
+      dare: list(`
+        At this range even I can't miss, {name}.
+        No sighting shot needed, {name}.
       `),
       gloat: list(`
         See? It's a process, {name}.
         Practice makes crater.
         Final draft submitted, {name}.
+        Finally! I mean, naturally.
+        Worth all the revisions, {name}.
+        Eighth first try!
+        Persistence, {name}. Look it up.
+      `),
+      avenged: list(`
+        Slow and steady, {name}.
+        Told you I'd get round to it, {name}.
+        Ticked off the to-do list.
+      `),
+      oops: list(`
+        Overcorrected.
+        Wrong direction. Making a note.
+        Well, now I know my own range.
+        Undo. Undo!
+      `),
+      selfkill: list(`
+        Back to the drawing board. Permanently.
+        I may have adjusted too much.
+      `),
+      ouch: list(`
+        But I'd nearly worked you out, {name}!
+        Hey, I was still calibrating!
+        You've jogged my dials, {name}.
+        Now I have to start over!
+        First try, {name}? Show-off.
+      `),
+      phew: list(`
+        Bit long, {name}. Try less power.
+        Keep at it, {name}! It's how I learned.
+        Ah, a fellow beginner.
+      `),
+      shielded: list(`
+        Try a different angle, {name}. I always do.
+        Good test of the shield, thanks.
       `),
       miss: list(`
         Useful data.
         Good, now I know where not to aim.
         Less of that, more of the other.
         Adjusting. Adjusting. Still adjusting.
-      `),
-      ouch: list(`
-        But I'd nearly worked you out, {name}!
-        Hey, I was still calibrating!
+        Closer than last time. Don't measure.
+        Bracketed it! In a wide bracket.
+        That was the control group.
       `),
       die: list(`
         One more try and I had you.
         I'd just got my eye in!
+        But I was improving!
+        I'd like to try that round again.
+        Send my notes to someone patient.
       `),
     } },
 
     // A connoisseur of munitions.
-    chooser: { mix: 0.4, rate: 1, lines: {
+    chooser: { mix: 0.6, rate: 1, lines: {
       fire: list(`
         An excellent choice, if I say so myself.
         This one pairs well with {name}.
@@ -531,28 +650,95 @@
         Tonight's special is falling from above.
         Notes of oak, smoke and regret.
         Selected especially for you, {name}.
+        A cheeky little number from the lower shelf.
+        Hand-picked this morning.
+        I considered nine others, {name}.
+        Served at terminal velocity.
+        Bold opening. Explosive finish.
+        May I recommend the shrapnel?
+        Locally sourced gunpowder.
+        It was this or the beige one.
+        Presentation is everything, {name}.
+      `),
+      big: list(`
+        From my private collection.
+        The chef's signature dish.
+        One doesn't open this for just anyone, {name}.
+      `),
+      hot: list(`
+        Flambéed at your table, {name}.
+        A warm, lingering finish.
+      `),
+      dirt: list(`
+        An earthy choice.
+        Rich, loamy, and all over you, {name}.
+      `),
+      grudge: list(`
+        I set this one aside for you, {name}.
+        Revenge, {name}. The house speciality.
+        I've kept your table, {name}.
+      `),
+      dare: list(`
+        Best enjoyed at close quarters, {name}.
+        Table for two, {name}?
       `),
       gloat: list(`
         A tasteful finish, {name}.
         And I didn't even need the expensive one.
         Impeccable pairing.
+        Compliments to the gunner.
+        Exquisite. Would fire again.
+        Your bill, {name}.
+        Simple. Elegant. Loud.
       `),
-      miss: list(`
-        I'd like to change my order.
-        Clearly the wrong vintage.
+      avenged: list(`
+        Best served cold, {name}. I improvised.
+        That settles the bill, {name}.
+        A satisfying aftertaste.
+      `),
+      oops: list(`
+        I seem to have ordered for myself.
+        Not to my taste at all.
+        Send it back. Send it BACK.
+      `),
+      selfkill: list(`
+        A poor selection, in hindsight.
+        I should have read the label.
       `),
       ouch: list(`
         A crude choice of weapon, {name}.
         THAT'S what you went with, {name}?
+        Bargain-bin munitions, {name}?
+        No finesse, {name}. None.
+        I didn't order this.
+      `),
+      phew: list(`
+        Overpriced and underdelivered, {name}.
+        I'd ask for a refund, {name}.
+        Decent bouquet. Poor aim.
+      `),
+      shielded: list(`
+        I chose the shield to match my eyes.
+        Quality always tells, {name}.
+      `),
+      miss: list(`
+        I'd like to change my order.
+        Clearly the wrong vintage.
+        The hill has terrible taste.
+        It looked better in the brochure.
+        Corked, I'm afraid.
       `),
       die: list(`
         I should have picked the shield.
         At least use the good missiles, {name}.
+        Zero stars. Dreadful ambience.
+        Cancel my subscription to the catalogue.
+        And I hadn't tried the napalm yet.
       `),
     } },
 
     // Insufferable expert.
-    spoiler: { mix: 0.45, rate: 1, lines: {
+    spoiler: { mix: 0.6, rate: 1, lines: {
       fire: list(`
         Spoiler: this one lands.
         I already know how this ends, {name}.
@@ -561,27 +747,84 @@
         Don't bother moving, {name}. I checked.
         I'd explain the trajectory, but time is short.
         Skip to the end, {name}.
+        You'll want to look surprised, {name}.
+        I've read ahead. You're not in it, {name}.
+        Fun fact: you're standing on the X.
+        This will be on the test, {name}.
+        Watch closely, there's a twist.
+        As any schoolchild knows: duck.
+        The plot thickens. Then it explodes.
+        Let me save you some suspense, {name}.
+        I could show my working, {name}.
+      `),
+      big: list(`
+        Here comes the big finale.
+        The hill doesn't survive this chapter.
+        Brace for the plot hole.
+      `),
+      grudge: list(`
+        You had this coming in act one, {name}.
+        I foreshadowed this, {name}.
+        Remember that hit, {name}? I cited it.
+      `),
+      dare: list(`
+        I've done the risk assessment, {name}. Still yes.
+        We may both be written out, {name}.
       `),
       gloat: list(`
         As I predicted, {name}.
         You'd have liked the ending, {name}.
         I did tell you, {name}.
+        And that's the end of your arc, {name}.
+        Correct again. It's exhausting.
+        Textbook. I've corrected that textbook.
+        No sequel for you, {name}.
       `),
-      miss: list(`
-        That is not what the numbers said.
-        Technically within tolerance.
+      avenged: list(`
+        And so the subplot is resolved.
+        Quod erat demolished, {name}.
+        You really should have seen that coming, {name}.
+      `),
+      oops: list(`
+        That was a deliberate demonstration.
+        I was testing whether you'd notice.
+        The theory was sound.
+      `),
+      selfkill: list(`
+        Even I didn't guess that ending.
+        Technically, I was right about the wind.
       `),
       ouch: list(`
         I saw that coming. I just didn't move.
         Statistically, {name}, you were due one.
+        A fluke, {name}. I can prove it.
+        Your method was wrong, {name}. Your answer wasn't.
+        Actually, that hurt.
       `),
       phew: list(`
         Two degrees less, {name}. Honestly.
         You forgot the wind, {name}.
+        See me after the round, {name}.
+        I could have told you that would miss.
+        Show your working, {name}.
+      `),
+      shielded: list(`
+        Predictable, {name}.
+        I raised this three moves ago.
+      `),
+      miss: list(`
+        That is not what the numbers said.
+        Technically within tolerance.
+        Correct angle. Incorrect planet.
+        A rounding error. A round one.
+        The hill was a red herring.
       `),
       die: list(`
         Now THAT I didn't see coming.
         Don't tell anyone how it ends.
+        Well, actu-
+        That contradicts all my research.
+        Killed off mid-season. Typical.
       `),
     } },
 

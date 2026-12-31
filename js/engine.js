@@ -88,7 +88,7 @@
       });
       this.order = this.tanks.slice().sort(() => Math.random() - 0.5);
       this.turn = -1;
-      this.turns = 0;
+      this.turns = 0; this.calm = 0;
       this.nextTurn();
     }
 
@@ -108,7 +108,12 @@
     get current() { return this.order && this.order[this.turn]; }
     get alive() { return this.tanks.filter((t) => t.alive); }
     get humansAlive() { return this.tanks.some((t) => t.alive && t.p.type === 'human'); }
-    maxPower(t) { return Math.max(50, Math.round(t.hp * 10)); }
+    // Damage weakens the gun. In a stalemate everyone slowly gets reserve power, or two
+    // wrecks on opposite sides of the map could fall short of each other forever.
+    maxPower(t) { return Math.min(1000, Math.max(50, Math.round(t.hp * 10)) + this.stale * 75); }
+
+    // Full laps of the turn order since anyone died, not counting the first five.
+    get stale() { return Math.max(0, Math.floor((this.turns - this.calm) / Math.max(1, this.alive.length)) - 5); }
 
     nextTurn() {
       if (this.alive.length <= 1) return this.endRound();
@@ -117,6 +122,7 @@
       const t = this.current;
       t.power = Math.min(t.power, this.maxPower(t));
       if (!this.ammo(t, t.weapon)) t.weapon = 'babymissile';
+      if (this.stale === 1 && t.hp < 95) this.text(t.x, t.y - 26, 'reserve power', '#ffe36b');
       t.plan = null; t.think = 0;
       this.newShot(t);
       this.state = 'aim';
@@ -296,6 +302,7 @@
     die(t, how) {
       const k = t.killer;
       t.dying = false; t.alive = false; t.shield = null;
+      this.calm = this.turns;
       if (k && k !== t) {
         this.shot.kills.push({ tank: t, settled: (k.p.grudges[t.p.index] || 0) >= GRUDGE });
         k.p.grudges[t.p.index] = 0;

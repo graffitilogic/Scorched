@@ -1,4 +1,4 @@
-// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods|gear|deaths|risk|lines
+// Headless checks. All: node test/sim.js   One part: node test/sim.js weapons|aim|rounds|shop|moods|gear|deaths|risk|lines|duels
 // Parts are independent, so they can run at the same time.
 const assert = require('assert');
 ['data', 'lines', 'terrain', 'engine', 'ai'].forEach((f) => require('../js/' + f + '.js'));
@@ -231,6 +231,26 @@ if (want('aim')) for (const lv of levels) {
     if (foe.hp < 100) hits++;
   }
   console.log(lv.padEnd(8), 'first-shot hits', hits + '/' + N);
+}
+
+// Two damaged tanks too far apart to reach each other must still settle it.
+if (want('duels')) {
+  for (const pair of [['spoiler', 'spoiler'], ['tosser', 'moron'], ['shooter', 'cyborg'], ['moron', 'moron']]) {
+    const laps = [];
+    for (let i = 0; i < 6; i++) {
+      const g = new S.Game(cpu(2).map((p, k) => { p.level = pair[k]; return p; }), { wind: 'gusty', land: 'plains' });
+      g.startRound();
+      g.tanks.forEach((t, k) => { t.x = k ? 860 : 100; t.hp = k ? 15 : 50; });
+      flat(g);
+      const s = run(g, 900);
+      assert.strictEqual(g.state, 'over', pair + ' still at it after ' + Math.round(s));
+      laps.push(g.turns / 2);
+    }
+    console.log(pair.join(' v ').padEnd(18), 'laps to settle', laps.map(Math.round).join(' '));
+  }
+  const g = new S.Game(cpu(2)); g.startRound(); g.tanks[0].hp = 20;
+  assert.strictEqual(g.maxPower(g.tanks[0]), 200); g.turns = 11; assert.strictEqual(g.maxPower(g.tanks[0]), 200);
+  g.turns = 16; assert.strictEqual(g.maxPower(g.tanks[0]), 425); g.turns = 200; assert.strictEqual(g.maxPower(g.tanks[0]), 1000);
 }
 
 // Full games.
