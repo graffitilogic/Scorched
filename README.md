@@ -2,6 +2,8 @@
 
 A hot-seat artillery game in the spirit of the 1991 DOS game Scorched Earth. Plain HTML, CSS and JavaScript: no install, no build.
 
+Want to play it online?   A deployment is hosted at: https://scorched.arcadeshenanigans.com
+
 **Play:** open `index.html` in a browser.
 
 **Test:** `node test/sim.js` (or one part: `weapons`, `aim`, `rounds`, `shop`, `moods`, `gear`, `deaths`, `risk`, `lines`, `duels`).
